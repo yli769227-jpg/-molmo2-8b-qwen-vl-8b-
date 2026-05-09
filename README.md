@@ -106,7 +106,50 @@ Molmo 的输出会带形如 `<points x1=... y1=... ...>cats</points>` 的结构�
 | 想节省工程心智（无 trust_remote_code、无 torchcodec 版本坑） | **Qwen3-VL** |
 | 想要 Apache-2.0 + 完全开源训练栈 | 都满足 |
 
-## 6. 目录结构
+## 6. 模型权重下载
+
+> 仓库不包含权重文件（~50GB），请按下方命令自行下载到本地缓存目录。
+
+### Molmo2-8B（HuggingFace，建议走 hf-mirror）
+
+- 模型主页：https://huggingface.co/allenai/Molmo2-8B
+- 国内镜像：https://hf-mirror.com/allenai/Molmo2-8B
+- 大小：~33 GB（8 shards，fp32 权重，推理时 cast 到 bf16）
+
+```bash
+# 走 hf-mirror + hf_transfer 多线程，实测 ~45 MB/s，约 12 分钟
+HF_ENDPOINT=https://hf-mirror.com \
+HF_HOME=/data/hf_cache \
+HF_HUB_ENABLE_HF_TRANSFER=1 \
+huggingface-cli download allenai/Molmo2-8B --max-workers 4
+
+# 下载完后默认落在
+# $HF_HOME/hub/models--allenai--Molmo2-8B/snapshots/<commit>/
+```
+
+### Qwen3-VL-8B-Instruct（ModelScope，国内更稳）
+
+- 模型主页：https://modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct
+- HuggingFace 镜像：https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- 大小：~17 GB（4 shards safetensors，bf16 权重）
+
+```bash
+pip install modelscope
+modelscope download \
+  --model Qwen/Qwen3-VL-8B-Instruct \
+  --local_dir /data/modelscope_cache/Qwen/Qwen3-VL-8B-Instruct
+```
+
+如果偏好 HuggingFace：
+```bash
+HF_ENDPOINT=https://hf-mirror.com \
+HF_HOME=/data/hf_cache \
+huggingface-cli download Qwen/Qwen3-VL-8B-Instruct
+```
+
+下载完成后修改 `qwen3-vl-8b/scripts/*.py` 里的 `MODEL_PATH` 指向你本地的实际路径即可。
+
+## 7. 目录结构
 
 ```
 .
@@ -124,7 +167,7 @@ Molmo 的输出会带形如 `<points x1=... y1=... ...>cats</points>` 的结构�
         └── app.py                     ← Gradio 前端，三 Tab（单图/URL/对比）
 ```
 
-## 7. 复现入口
+## 8. 复现入口
 
 ```bash
 # Molmo2
