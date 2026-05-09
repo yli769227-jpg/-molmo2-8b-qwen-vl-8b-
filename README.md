@@ -149,13 +149,22 @@ huggingface-cli download Qwen/Qwen3-VL-8B-Instruct
 
 下载完成后修改 `qwen3-vl-8b/scripts/*.py` 里的 `MODEL_PATH` 指向你本地的实际路径即可。
 
-## 7. 目录结构
+## 7. 零售场景实测报告（Molmo2-8B）
+
+[`molmo2-8b/Molmo2-8B_零售场景能力评测报告.pdf`](molmo2-8b/Molmo2-8B_零售场景能力评测报告.pdf) 是一份零售业务侧的实测报告，重点验证了 Molmo2-8B 的 **指点 (pointing)** 能力在货架陈列、商品定位等场景下的表现。
+
+> ⚠️ **报告并不完整**，目前主要覆盖 pointing 一项；其他能力维度待补。
+>
+> **已知约束**：评测时 `max_new_tokens` 单次上限设为 **200**——超过该值后模型输出会显著退化（截断、重复或乱序），所以报告中的所有用例都是在「短输出」配置下跑出来的。后续如果要测长描述/长链路推理，需要先解决长输出退化问题。
+
+## 8. 目录结构
 
 ```
 .
 ├── README.md                          ← 本文档：对比总览
 ├── molmo2-8b/
 │   ├── DEPLOYMENT.md                  ← Molmo2 完整部署文档（含踩坑）
+│   ├── Molmo2-8B_零售场景能力评测报告.pdf ← 零售场景 pointing 能力实测(max_new_tokens=200)
 │   └── scripts/
 │       ├── smoke_test.py              ← 单图推理验证
 │       ├── capabilities_test.py       ← 指点/计数/多图/长描述四组测试
@@ -167,7 +176,7 @@ huggingface-cli download Qwen/Qwen3-VL-8B-Instruct
         └── app.py                     ← Gradio 前端，三 Tab（单图/URL/对比）
 ```
 
-## 8. 复现入口
+## 9. 复现入口
 
 ```bash
 # Molmo2
