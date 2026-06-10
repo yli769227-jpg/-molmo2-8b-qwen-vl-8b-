@@ -1,5 +1,10 @@
 # Molmo2-8B vs Qwen3-VL-8B-Instruct 部署与效果对比
 
+> ⚠️ **本仓库已归档(Archived),仅供学习参考,不再维护。**
+> 其中的 Gradio 演示脚本默认以 `share=True` + `0.0.0.0` 无鉴权暴露推理 API,并对用户可控 URL 直接发起请求(SSRF 风险)。**请勿将这些脚本部署到公网。** 脚本含硬编码的本机 `/data` 路径,可复现性有限,仅供阅读参考。
+>
+> **This repository is archived and unmaintained — for reference only.** The Gradio demo scripts expose the inference API without auth (`share=True` + `0.0.0.0`) and fetch user-controlled URLs (SSRF). **Do not deploy them to the public internet.**
+
 > 在同一台 2× NVIDIA A30 (24GB×2, 共 48GB) 服务器上，分别本地部署
 > [allenai/Molmo2-8B](https://huggingface.co/allenai/Molmo2-8B) 与
 > [Qwen/Qwen3-VL-8B-Instruct](https://modelscope.cn/models/Qwen/Qwen3-VL-8B-Instruct)，
