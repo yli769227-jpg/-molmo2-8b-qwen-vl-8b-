@@ -8,6 +8,10 @@ Tabs:
 import io
 import os
 import time
+import ipaddress
+import logging
+import socket
+from urllib.parse import urlparse
 import requests
 import torch
 import gradio as gr
@@ -77,14 +81,70 @@ def run_single(image, prompt, max_new_tokens, do_sample, temperature):
     return text, info
 
 
+log = logging.getLogger("app")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+# SSRF guard: user-supplied image URLs are fetched server-side, so restrict them to
+# http(s) targets that resolve to public IPs only. Blocks loopback / RFC1918 / link-local
+# (incl. cloud metadata 169.254.169.254) / reserved ranges, re-validates every redirect hop,
+# and caps the response size to avoid memory exhaustion.
+_MAX_IMAGE_BYTES = 25 * 1024 * 1024
+_MAX_REDIRECTS = 3
+
+
+def _assert_public_url(url):
+    parts = urlparse(url)
+    if parts.scheme not in ("http", "https"):
+        raise ValueError(f"blocked non-http(s) scheme: {parts.scheme!r}")
+    host = parts.hostname
+    if not host:
+        raise ValueError("blocked URL with no host")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as e:
+        raise ValueError(f"cannot resolve host {host!r}: {e}")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if (ip.is_private or ip.is_loopback or ip.is_link_local
+                or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
+            raise ValueError(f"blocked SSRF target {host!r} -> {ip} (non-public address)")
+    return True
+
+
 def fetch_image(url):
     url = url.strip()
     if not url:
         raise ValueError("empty URL")
     headers = {"User-Agent": "Mozilla/5.0 (Qwen3VL-Demo)"}
-    r = requests.get(url, headers=headers, timeout=20, stream=True)
-    r.raise_for_status()
-    return Image.open(io.BytesIO(r.content)).convert("RGB")
+    current = url
+    for hop in range(_MAX_REDIRECTS + 1):
+        # NOTE: getaddrinfo here + requests re-resolving leaves a small DNS-rebinding window;
+        # acceptable for a demo. Pin to the validated IP if this is ever exposed to real traffic.
+        _assert_public_url(current)
+        log.info("fetch_image hop=%d GET %s", hop, current)
+        r = requests.get(current, headers=headers, timeout=20, stream=True,
+                         allow_redirects=False)
+        if r.is_redirect or r.status_code in (301, 302, 303, 307, 308):
+            loc = r.headers.get("Location")
+            r.close()
+            if not loc:
+                raise ValueError("redirect without Location header")
+            current = requests.compat.urljoin(current, loc)
+            continue
+        r.raise_for_status()
+        buf = io.BytesIO()
+        total = 0
+        for chunk in r.iter_content(8192):
+            total += len(chunk)
+            if total > _MAX_IMAGE_BYTES:
+                r.close()
+                raise ValueError(f"image exceeds {_MAX_IMAGE_BYTES}-byte cap")
+            buf.write(chunk)
+        r.close()
+        log.info("fetch_image ok bytes=%d url=%s", total, current)
+        return Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
+    raise ValueError(f"too many redirects (>{_MAX_REDIRECTS})")
 
 
 def run_url(urls_text, prompt, max_new_tokens, do_sample, temperature):
@@ -236,4 +296,8 @@ with gr.Blocks(title="Qwen3-VL-8B Demo") as demo:
 
 
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", server_port=7860, share=True, show_error=True)
+    # Default to a loopback bind with no public tunnel. Set GRADIO_SERVER_NAME=0.0.0.0
+    # and/or GRADIO_SHARE=1 to intentionally expose the demo on a trusted network.
+    share = os.environ.get("GRADIO_SHARE", "").lower() in ("1", "true", "yes")
+    server_name = os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1")
+    demo.launch(server_name=server_name, server_port=7860, share=share, show_error=True)
